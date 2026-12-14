@@ -719,13 +719,13 @@
                                 <div class="app-meta"><span class="app-method repo">repo</span><span class="app-warning" title="Vendor .deb; the package adds Google's own APT source">⚠</span></div>
                             </div>
                         </div>
-                        <div class="app-item" data-app="firefox" data-method="apt" data-name="Firefox">
+                        <div class="app-item" data-app="firefox" data-method="snap" data-name="Firefox">
                             <div class="app-checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
                             
                             <div class="app-info">
                                 <div class="app-name">Firefox</div>
                                 <div class="app-description">Privacy-focused open-source browser from Mozilla</div>
-                                <div class="app-meta"><span class="app-method apt">apt</span></div>
+                                <div class="app-meta"><span class="app-method snap">snap</span></div>
                             </div>
                         </div>
                         <div class="app-item" data-app="brave" data-method="repo" data-name="Brave">
@@ -795,13 +795,13 @@
                                 <div class="app-meta"><span class="app-method flatpak">flatpak</span></div>
                             </div>
                         </div>
-                        <div class="app-item" data-app="thunderbird" data-method="apt" data-name="Thunderbird">
+                        <div class="app-item" data-app="thunderbird" data-method="snap" data-name="Thunderbird">
                             <div class="app-checkbox"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
                             
                             <div class="app-info">
                                 <div class="app-name">Thunderbird</div>
                                 <div class="app-description">Email client with calendar and contacts</div>
-                                <div class="app-meta"><span class="app-method apt">apt</span></div>
+                                <div class="app-meta"><span class="app-method snap">snap</span></div>
                             </div>
                         </div>
                     </div>
@@ -934,7 +934,7 @@
                             
                             <div class="app-info">
                                 <div class="app-name">Node.js LTS</div>
-                                <div class="app-description">JavaScript runtime — Node 24 LTS via NodeSource</div>
+                                <div class="app-description">JavaScript runtime — Node 26 LTS via NodeSource</div>
                                 <div class="app-meta"><span class="app-method repo">repo</span><span class="app-warning" title="Adds NodeSource repository">⚠</span></div>
                             </div>
                         </div>
@@ -1196,32 +1196,33 @@
     <script>
         // App installation commands with descriptions and repo info
         const appCommands = {
+            // Repo apps: 'source' adds the vendor key + APT source (or downloads a vendor .deb).
+            // The script runs all 'source' blocks first, then ONE 'apt-get update' and ONE 'apt-get install'
+            // for every apt and repo package together. 'post' runs after a successful install.
+            // '$TMP_DIR' is a temporary folder that the generated script creates and removes.
+
             // Browsers
             'google-chrome': {
                 method: 'repo',
-                setup: `# Install Google Chrome (official vendor package, amd64 only)
-sudo apt install -y ca-certificates curl
-curl -fsSL -o /tmp/google-chrome-stable_current_amd64.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-sudo apt install -y /tmp/google-chrome-stable_current_amd64.deb
-rm -f /tmp/google-chrome-stable_current_amd64.deb`,
+                source: `# Google Chrome: official vendor .deb (amd64 only). It adds Google's own deb822 source (google-chrome.sources).
+curl -fsSL -o "$TMP_DIR/google-chrome-stable_current_amd64.deb" https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb`,
+                packages: ['$TMP_DIR/google-chrome-stable_current_amd64.deb'],
                 name: 'Google Chrome',
                 repoInfo: 'Google package adds its own APT source on install (auto-updates via apt)',
                 repoUrl: 'dl.google.com/linux/chrome'
             },
             'firefox': {
-                method: 'apt',
+                method: 'snap',
                 packages: ['firefox'],
                 name: 'Firefox'
             },
             'brave': {
                 method: 'repo',
-                setup: `# Install Brave Browser (official keyring + official deb822 source file)
-sudo apt install -y curl ca-certificates
+                source: `# Brave: official keyring + official deb822 source file
 sudo curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
 sudo curl -fsSLo /etc/apt/sources.list.d/brave-browser-release.sources https://brave-browser-apt-release.s3.brave.com/brave-browser.sources
-sudo rm -f /etc/apt/sources.list.d/brave-browser-release.list
-sudo apt update
-sudo apt install -y brave-browser`,
+sudo rm -f /etc/apt/sources.list.d/brave-browser-release.list`,
+                packages: ['brave-browser'],
                 name: 'Brave',
                 repoInfo: 'Brave Software repository',
                 repoUrl: 'brave-browser-apt-release.s3.brave.com'
@@ -1233,15 +1234,13 @@ sudo apt install -y brave-browser`,
             },
             'vivaldi': {
                 method: 'repo',
-                setup: `# Install Vivaldi (stable channel key + deb822 source)
-sudo apt install -y curl gpg ca-certificates
+                source: `# Vivaldi: stable channel key + deb822 source; stop the package from adding its own .list
 curl -fsSL https://repo.vivaldi.com/stable/linux_signing_key.pub | sudo gpg --dearmor --yes -o /usr/share/keyrings/vivaldi-browser.gpg
 printf '%s\\n' 'Types: deb' 'URIs: https://repo.vivaldi.com/stable/deb/' 'Suites: stable' 'Components: main' "Architectures: $(dpkg --print-architecture)" 'Signed-By: /usr/share/keyrings/vivaldi-browser.gpg' | sudo tee /etc/apt/sources.list.d/vivaldi.sources > /dev/null
 printf '%s\\n' 'repo_add_once="false"' 'repo_reenable_on_distupgrade="false"' | sudo tee /etc/default/vivaldi > /dev/null
-sudo rm -f /etc/apt/sources.list.d/vivaldi-archive.list
-sudo apt update
-sudo apt install -y vivaldi-stable
-sudo rm -f /etc/apt/sources.list.d/vivaldi.list`,
+sudo rm -f /etc/apt/sources.list.d/vivaldi-archive.list`,
+                packages: ['vivaldi-stable'],
+                post: `sudo rm -f /etc/apt/sources.list.d/vivaldi.list`,
                 name: 'Vivaldi',
                 repoInfo: 'Vivaldi Technologies repository (stable channel)',
                 repoUrl: 'repo.vivaldi.com/stable'
@@ -1264,7 +1263,7 @@ sudo rm -f /etc/apt/sources.list.d/vivaldi.list`,
                 name: 'Obsidian'
             },
             'thunderbird': {
-                method: 'apt',
+                method: 'snap',
                 packages: ['thunderbird'],
                 name: 'Thunderbird'
             },
@@ -1324,33 +1323,29 @@ sudo rm -f /etc/apt/sources.list.d/vivaldi.list`,
             },
             'docker': {
                 method: 'repo',
-                setup: `# Install Docker
-sudo apt install -y ca-certificates curl
+                source: `# Docker: official key + deb822 source (as in docs.docker.com/engine/install/ubuntu)
 sudo install -m 0755 -d /etc/apt/keyrings
 sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
 printf '%s\\n' 'Types: deb' 'URIs: https://download.docker.com/linux/ubuntu' "Suites: $(. /etc/os-release && echo "\${UBUNTU_CODENAME:-$VERSION_CODENAME}")" 'Components: stable' "Architectures: $(dpkg --print-architecture)" 'Signed-By: /etc/apt/keyrings/docker.asc' | sudo tee /etc/apt/sources.list.d/docker.sources > /dev/null
-sudo rm -f /etc/apt/sources.list.d/docker.list
-sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-sudo usermod -aG docker $USER`,
+sudo rm -f /etc/apt/sources.list.d/docker.list`,
+                packages: ['docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin'],
+                post: `sudo usermod -aG docker "$USER"`,
                 name: 'Docker',
                 repoInfo: 'Docker official repository',
                 repoUrl: 'download.docker.com/linux/ubuntu'
             },
             'nodejs': {
                 method: 'repo',
-                setup: `# Install Node.js 24 LTS (no 'sudo -E' - sudo-rs on Ubuntu 25.10+ ignores it)
-sudo apt install -y curl gpg ca-certificates
+                source: `# Node.js 26 LTS from NodeSource (no 'sudo -E': sudo-rs on Ubuntu 25.10+ ignores it)
 sudo install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
-printf '%s\\n' 'Types: deb' 'URIs: https://deb.nodesource.com/node_24.x' 'Suites: nodistro' 'Components: main' "Architectures: $(dpkg --print-architecture)" 'Signed-By: /etc/apt/keyrings/nodesource.gpg' | sudo tee /etc/apt/sources.list.d/nodesource.sources > /dev/null
-sudo rm -f /etc/apt/sources.list.d/nodesource.list
-sudo apt update
-sudo apt install -y nodejs`,
+printf '%s\\n' 'Types: deb' 'URIs: https://deb.nodesource.com/node_26.x' 'Suites: nodistro' 'Components: main' "Architectures: $(dpkg --print-architecture)" 'Signed-By: /etc/apt/keyrings/nodesource.gpg' | sudo tee /etc/apt/sources.list.d/nodesource.sources > /dev/null
+sudo rm -f /etc/apt/sources.list.d/nodesource.list`,
+                packages: ['nodejs'],
                 name: 'Node.js LTS',
-                repoInfo: 'NodeSource repository (Node.js 24 LTS, nodistro suite)',
-                repoUrl: 'deb.nodesource.com/node_24.x'
+                repoInfo: 'NodeSource repository (Node.js 26 LTS, nodistro suite)',
+                repoUrl: 'deb.nodesource.com/node_26.x'
             },
             'python3-pip': {
                 method: 'apt',
@@ -1376,11 +1371,9 @@ sudo apt install -y nodejs`,
             },
             'zoom': {
                 method: 'repo',
-                setup: `# Install Zoom (Zoom publishes no APT repository - official .deb, amd64 only)
-sudo apt install -y curl ca-certificates
-curl -fsSL -o /tmp/zoom_amd64.deb https://zoom.us/client/latest/zoom_amd64.deb
-sudo apt install -y /tmp/zoom_amd64.deb
-rm -f /tmp/zoom_amd64.deb`,
+                source: `# Zoom publishes no APT repository: official .deb, amd64 only
+curl -fsSL -o "$TMP_DIR/zoom_amd64.deb" https://zoom.us/client/latest/zoom_amd64.deb`,
+                packages: ['$TMP_DIR/zoom_amd64.deb'],
                 name: 'Zoom',
                 repoInfo: 'Direct vendor package - no APT repo, Zoom updates itself in-app',
                 repoUrl: 'zoom.us/client/latest'
@@ -1392,13 +1385,11 @@ rm -f /tmp/zoom_amd64.deb`,
             },
             'element': {
                 method: 'repo',
-                setup: `# Install Element (Matrix client) - official element.io repository
-sudo apt install -y curl ca-certificates
+                source: `# Element (Matrix client): official element.io keyring + deb822 source
 sudo curl -fsSLo /usr/share/keyrings/element-io-archive-keyring.gpg https://packages.element.io/debian/element-io-archive-keyring.gpg
 printf '%s\\n' 'Types: deb' 'URIs: https://packages.element.io/debian/' 'Suites: default' 'Components: main' "Architectures: $(dpkg --print-architecture)" 'Signed-By: /usr/share/keyrings/element-io-archive-keyring.gpg' | sudo tee /etc/apt/sources.list.d/element-io.sources > /dev/null
-sudo rm -f /etc/apt/sources.list.d/element-io.list
-sudo apt update
-sudo apt install -y element-desktop`,
+sudo rm -f /etc/apt/sources.list.d/element-io.list`,
+                packages: ['element-desktop'],
                 name: 'Element',
                 repoInfo: 'Element (New Vector) repository',
                 repoUrl: 'packages.element.io/debian'
@@ -1444,12 +1435,11 @@ sudo apt install -y element-desktop`,
             // Gaming
             'steam': {
                 method: 'repo',
-                setup: `# Install Steam (multiverse + 32-bit library support)
-sudo apt install -y software-properties-common
-sudo add-apt-repository -y multiverse
+                source: `# Steam: enable multiverse + 32-bit (i386) packages; '-n' skips the extra apt update
 sudo dpkg --add-architecture i386
-sudo apt update
-sudo apt install -y steam-installer steam-devices`,
+sudo add-apt-repository -y -n multiverse`,
+                packages: ['steam-installer steam-devices'],
+                prereqs: ['software-properties-common'],
                 name: 'Steam',
                 repoInfo: 'Enables multiverse + i386 architecture (package is steam-installer)',
                 repoUrl: 'Ubuntu multiverse + i386 multilib'
@@ -1591,6 +1581,23 @@ sudo apt install -y steam-installer steam-devices`,
             }
         }
 
+        // Escape a command line so 'print_cmd "..."' shows it literally
+        function shEscape(line) {
+            return line.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`');
+        }
+
+        // Turn a multi-line command block into a bash function body:
+        // each command is printed, then executed only in live mode; the first failure returns 1
+        function commandBlock(text) {
+            return text.split('\n')
+                .filter(line => line.trim() && !line.trim().startsWith('#'))
+                .map(line => `    print_cmd "${shEscape(line)}"
+    if [ "\$DRY_RUN" = "false" ]; then
+        ${line} || return 1
+    fi`)
+                .join('\n');
+        }
+
         function generateScript(withHighlighting = false) {
             const apps = Array.from(selectedApps).map(id => ({
                 id,
@@ -1601,13 +1608,16 @@ sudo apt install -y steam-installer steam-devices`,
             const snapApps = apps.filter(a => a.method === 'snap');
             const flatpakApps = apps.filter(a => a.method === 'flatpak');
             const repoApps = apps.filter(a => a.method === 'repo');
+            // apt and repo apps share one 'apt-get install' run
+            const debApps = [...aptApps, ...repoApps];
+            const needsTmpDir = repoApps.some(a => a.packages.some(p => p.includes('$TMP_DIR')));
 
             let script = `#!/bin/bash
 
 ###############################################################################
 # Ubuntu App Installer
 # Generated: ${new Date().toISOString().split('T')[0]}
-# Generator: https://github.com/mattencode
+# Generator: https://github.com/mattencode/ubuntu-must-haves
 #
 # Selected apps: ${apps.map(a => a.name).join(', ')}
 #
@@ -1646,7 +1656,7 @@ run_cmd() {
 # Check helpers
 command_exists() { command -v "\$1" &> /dev/null; }
 dpkg_installed() { dpkg-query -W -f='\${Status}' "\$1" 2>/dev/null | grep -q "install ok installed"; }
-snap_installed() { snap list "\$1" &> /dev/null 2>&1; }
+snap_installed() { snap list "\$1" &> /dev/null; }
 flatpak_installed() { flatpak list --app --columns=application 2>/dev/null | grep -qx "\$1"; }
 
 # Tracking
@@ -1655,7 +1665,7 @@ skipped_apps=""
 failed_apps=""
 
 # Check if running as root
-if [ "\$EUID" -eq 0 ]; then 
+if [ "\$EUID" -eq 0 ]; then
     print_error "Please run as normal user (not root/sudo)"
     exit 1
 fi
@@ -1679,7 +1689,18 @@ fi
 if sudo --version 2>/dev/null | head -n1 | grep -qi "sudo-rs"; then
     print_info "sudo-rs detected - environment is not preserved across sudo (not needed here)"
 fi
+`;
 
+            if (needsTmpDir) {
+                script += `
+# Temporary folder for downloaded vendor .deb files (readable by apt's '_apt' user)
+TMP_DIR=\$(mktemp -d)
+chmod 755 "\$TMP_DIR"
+trap 'rm -rf "\$TMP_DIR"' EXIT
+`;
+            }
+
+            script += `
 echo ""
 echo "╔════════════════════════════════════════════════════════════════════╗"
 echo "║                        Ubuntu App Installer                        ║"
@@ -1696,70 +1717,175 @@ fi
             if (repoApps.length > 0) {
                 script += `# External sources and system changes:
 ${repoApps.map(a => `#   - ${a.name}: ${a.repoInfo}`).join('\n')}
-echo ""
 
 `;
             }
 
             // Update package lists
             script += `print_info "Updating package lists..."
-run_cmd "sudo apt update"
+run_cmd "sudo apt-get update"
 echo ""
 
 `;
 
             // =====================
-            // APT PACKAGES (batched)
+            // APT + REPO PACKAGES: check what is missing
             // =====================
-            if (aptApps.length > 0) {
-                const appData = aptApps.map(app => ({
-                    name: app.name,
-                    pkg: app.packages[0].split(' ')[0],
-                    packages: app.packages.join(' ')
-                }));
-                
+            if (debApps.length > 0) {
                 script += `# ═══════════════════════════════════════════════════════════════════════
-# APT Packages: ${aptApps.map(a => a.name).join(', ')}
+# APT and repository packages: ${debApps.map(a => a.name).join(', ')}
+# All of them are installed with ONE 'apt-get install' run.
 # ═══════════════════════════════════════════════════════════════════════
 
-apt_to_install=""
-apt_apps_to_verify=()
-${appData.map(a => `
-# Check ${a.name}
-if dpkg_installed ${a.pkg}; then
-    print_info "${a.name} is already installed, skipping"
-    skipped_apps+="${a.name}\\n"
+names=()
+pkgs=()
+need=()
+${repoApps.length > 0 ? 'repo_needed=false\n' : ''}`;
+                debApps.forEach((app, i) => {
+                    script += `
+# ${app.name}${app.method === 'repo' ? ` (repository: ${app.repoUrl})` : ''}
+names[${i}]="${app.name}"
+pkgs[${i}]="${app.packages.join(' ')}"
+need[${i}]=false
+check_${i}() { ${getCheckCommand(app.id)}; }
+`;
+                    if (app.method === 'repo') {
+                        script += `source_${i}() {
+${commandBlock(app.source)}
+}
+`;
+                    }
+                    if (app.post) {
+                        script += `post_${i}() {
+${commandBlock(app.post)}
+}
+`;
+                    }
+                    script += `if check_${i}; then
+    print_info "${app.name} is already installed, skipping"
+    skipped_apps+="${app.name}\\n"
 else
-    apt_to_install+=" ${a.packages}"
-    apt_apps_to_verify+=("${a.name}:${a.pkg}")
-fi`).join('')}
+    need[${i}]=true
+${app.method === 'repo' ? '    repo_needed=true\n' : ''}fi
+`;
+                });
+                script += '\n';
+            }
 
-if [ -n "\$apt_to_install" ]; then
+            // =====================
+            // PREREQUISITES (one apt-get install)
+            // =====================
+            script += `# Prerequisites (installed in one run, only when needed)
+prereqs=""
+`;
+            if (repoApps.length > 0) {
+                script += `if [ "\$repo_needed" = "true" ]; then
+    prereqs+=" ca-certificates curl gpg"
+fi
+`;
+            }
+            debApps.forEach((app, i) => {
+                if (app.prereqs) {
+                    script += `if [ "\${need[${i}]}" = "true" ]; then
+    prereqs+=" ${app.prereqs.join(' ')}"
+fi
+`;
+                }
+            });
+            if (snapApps.length > 0) {
+                script += `if ! command_exists snap; then
+    prereqs+=" snapd"
+fi
+`;
+            }
+            if (flatpakApps.length > 0) {
+                script += `if ! command_exists flatpak; then
+    prereqs+=" flatpak"
+fi
+`;
+            }
+            script += `if [ -n "\$prereqs" ]; then
+    print_info "Installing prerequisites..."
+    run_cmd "sudo apt-get install -y\$prereqs" || print_error "Could not install all prerequisites"
     echo ""
+fi
+
+`;
+
+            if (debApps.length > 0) {
+                // =====================
+                // ADD REPOSITORY SOURCES
+                // =====================
+                if (repoApps.length > 0) {
+                    script += `# Add all third-party sources first, then refresh the package lists once
+sources_added=false
+`;
+                    debApps.forEach((app, i) => {
+                        if (app.method !== 'repo') return;
+                        const addsSource = !app.packages.every(p => p.includes('$TMP_DIR'));
+                        script += `if [ "\${need[${i}]}" = "true" ]; then
+    print_info "Preparing ${app.name} (source: ${app.repoUrl})..."
+    if source_${i}; then
+${addsSource ? '        sources_added=true\n' : '        :\n'}    else
+        print_error "Could not prepare ${app.name}, skipping it"
+        failed_apps+="${app.name}\\n"
+        need[${i}]=false
+    fi
+fi
+`;
+                    });
+                    script += `if [ "\$sources_added" = "true" ]; then
+    echo ""
+    print_info "Updating package lists (new sources added)..."
+    run_cmd "sudo apt-get update" || print_error "Package list update reported errors"
+fi
+echo ""
+
+`;
+                }
+
+                // =====================
+                // ONE INSTALL RUN + VERIFY
+                // =====================
+                script += `deb_pkgs=""
+for i in "\${!names[@]}"; do
+    if [ "\${need[\$i]}" = "true" ]; then
+        deb_pkgs+=" \${pkgs[\$i]}"
+    fi
+done
+
+if [ -n "\$deb_pkgs" ]; then
     print_info "Installing APT packages..."
-    if run_cmd "sudo apt install -y\$apt_to_install"; then
-        # Verify installations
-        for app_entry in "\${apt_apps_to_verify[@]}"; do
-            app_name="\${app_entry%%:*}"
-            app_pkg="\${app_entry##*:}"
-            if [ "\$DRY_RUN" = "true" ]; then
-                print_status "\$app_name would be installed"
-                installed_apps+="\$app_name\\n"
-            elif dpkg_installed "\$app_pkg"; then
-                print_status "\$app_name installed successfully"
-                installed_apps+="\$app_name\\n"
-            else
-                print_error "Failed to install \$app_name"
-                failed_apps+="\$app_name\\n"
+    if ! run_cmd "sudo apt-get install -y\$deb_pkgs"; then
+        print_error "Combined install failed - retrying each app on its own"
+        for i in "\${!names[@]}"; do
+            if [ "\${need[\$i]}" = "true" ]; then
+                run_cmd "sudo apt-get install -y \${pkgs[\$i]}" || true
             fi
         done
-    else
-        print_error "APT installation failed"
-        for app_entry in "\${apt_apps_to_verify[@]}"; do
-            app_name="\${app_entry%%:*}"
-            failed_apps+="\$app_name\\n"
-        done
     fi
+    echo ""
+
+    # Verify installations and run post-install steps
+    for i in "\${!names[@]}"; do
+        if [ "\${need[\$i]}" != "true" ]; then
+            continue
+        fi
+        if [ "\$DRY_RUN" = "true" ] || "check_\$i"; then
+            if [ "\$DRY_RUN" = "true" ]; then
+                print_status "\${names[\$i]} would be installed"
+            else
+                print_status "\${names[\$i]} installed successfully"
+            fi
+            installed_apps+="\${names[\$i]}\\n"
+            if declare -F "post_\$i" > /dev/null; then
+                "post_\$i" || print_error "Post-install step for \${names[\$i]} failed"
+            fi
+        else
+            print_error "Failed to install \${names[\$i]}"
+            failed_apps+="\${names[\$i]}\\n"
+        fi
+    done
     echo ""
 fi
 
@@ -1772,24 +1898,20 @@ fi
             if (snapApps.length > 0) {
                 const classicSnaps = snapApps.filter(a => a.packages[0].includes('--classic'));
                 const regularSnaps = snapApps.filter(a => !a.packages[0].includes('--classic'));
-                
+
                 script += `# ═══════════════════════════════════════════════════════════════════════
 # Snap Packages: ${snapApps.map(a => a.name).join(', ')}
 # ═══════════════════════════════════════════════════════════════════════
 
-# Ensure snapd is available
+# snapd is installed above when missing; wait until it is ready
 snapd_available=true
-if ! command_exists snap; then
-    print_info "Installing snapd..."
-    if run_cmd "sudo apt install -y snapd"; then
-        print_cmd "sudo systemctl enable --now snapd.socket"
-        if [ "\$DRY_RUN" = "false" ]; then
-            sudo systemctl enable --now snapd.socket
-            sleep 5
-        fi
+if [ "\$DRY_RUN" = "false" ]; then
+    if command_exists snap; then
+        sudo snap wait system seed.loaded || true
     else
-        print_error "Failed to install snapd, skipping Snap packages"
+        print_error "snapd is not available, skipping Snap packages"
         snapd_available=false
+        failed_apps+="${snapApps.map(a => a.name).join('\\n')}\\n"
     fi
 fi
 
@@ -1874,9 +1996,10 @@ fi`;
 
 `;
                 }
-                
+
                 // Close the snapd_available check
                 script += `fi  # end snapd_available check
+
 `;
             }
 
@@ -1888,15 +2011,7 @@ fi`;
 # Flatpak Packages: ${flatpakApps.map(a => a.name).join(', ')}
 # ═══════════════════════════════════════════════════════════════════════
 
-# Ensure Flatpak is available
-if ! command_exists flatpak; then
-    print_info "Installing Flatpak..."
-    if ! run_cmd "sudo apt install -y flatpak"; then
-        print_error "Failed to install Flatpak, skipping Flatpak packages"
-    fi
-fi
-
-# Add Flathub remote
+# Flatpak is installed above when missing; add the Flathub remote
 if command_exists flatpak; then
     run_cmd "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" || true
 elif [ "\$DRY_RUN" = "true" ]; then
@@ -1926,7 +2041,7 @@ if [ -n "\$flatpaks_to_install" ]; then
         print_cmd "flatpak install -y flathub\$flatpaks_to_install"
         flatpak_install_ok=true
     fi
-    
+
     # Verify installations
     for flatpak_entry in "\${flatpaks_to_verify[@]}"; do
         flatpak_name="\${flatpak_entry%%:*}"
@@ -1948,66 +2063,12 @@ fi
 `;
             }
 
-            // =====================
-            // REPO-BASED PACKAGES (individual - each has unique setup)
-            // =====================
-            if (repoApps.length > 0) {
-                script += `# ═══════════════════════════════════════════════════════════════════════
-# Third-Party Repository Packages
-# ═══════════════════════════════════════════════════════════════════════
-
-`;
-            }
-            
-            repoApps.forEach(app => {
-                const checkCmd = getCheckCommand(app.id);
-                
-                // Generate the install commands with proper printing
-                const installLines = app.setup.split('\n')
-                    .filter(line => line.trim() && !line.trim().startsWith('#'))
-                    .map(line => {
-                        // Escape for bash echo, but execute the original
-                        const escaped = line.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/`/g, '\\`');
-                        return `    print_cmd "${escaped}"
-    if [ "\$DRY_RUN" = "false" ]; then
-        ${line}
-    fi`;
-                    })
-                    .join('\n');
-                
-                script += `# ${app.name}
-# Repository: ${app.repoInfo} (${app.repoUrl})
-if ( ${checkCmd} ); then
-    print_info "${app.name} is already installed, skipping"
-    skipped_apps+="${app.name}\\n"
-else
-    print_info "Installing ${app.name}..."
-    print_info "Source: ${app.repoUrl}"
-    set +e
-${installLines}
-    set -e
-    if [ "\$DRY_RUN" = "false" ] && ( ${checkCmd} ); then
-        print_status "${app.name} installed successfully"
-        installed_apps+="${app.name}\\n"
-    elif [ "\$DRY_RUN" = "true" ]; then
-        print_status "${app.name} would be installed"
-        installed_apps+="${app.name}\\n"
-    else
-        print_error "Failed to install ${app.name}"
-        failed_apps+="${app.name}\\n"
-    fi
-    echo ""
-fi
-
-`;
-            });
-
             // Cleanup and summary
             script += `# Cleanup
 echo ""
 print_info "Cleaning up..."
-run_cmd "sudo apt autoremove -y"
-run_cmd "sudo apt autoclean"
+run_cmd "sudo apt-get autoremove -y"
+run_cmd "sudo apt-get autoclean"
 
 echo ""
 echo "╔════════════════════════════════════════════════════════════════════╗"
