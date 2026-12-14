@@ -1,77 +1,52 @@
 # Ubuntu Must-Haves
 
-Quick setup scripts and reference guide for Ubuntu systems.
+A script generator and a reference guide for fresh Ubuntu installations.
 
 ## Quick Start
 
-### Pick your own must-haves
-
-Download and open ```ubuntu-install-script-generator.html``` in your browser to pick which apps to install and generate a custom install script. You can then download this script and run it:
-
-```bash
-cd ~/YOUR DOWNLOADS FOLDER
-bash 'ubuntu-install.sh'
-```
-
-### Install Must-Have Applications
-
-Install what I think are essential applications with one command. The script checks what's already installed, then asks about optional components before proceeding:
+1. Download [`ubuntu-install-script-generator.html`](ubuntu-install-script-generator.html) and open it in your browser.
+2. Pick your apps, or click **Essentials** for the default set (Google Chrome, LibreOffice, VS Code, VLC, Remmina, Spotify).
+3. Keep **Dry run** on first. Download the script, run it and check the output.
+4. Turn **Dry run** off, download the script again and run it:
 
 ```bash
-bash <(wget -qO- https://raw.githubusercontent.com/mattencode/ubuntu-must-haves/main/ubuntu-must-haves.sh)
+cd ~/Downloads
+bash ubuntu-install.sh
 ```
 
-Or download and run:
-```bash
-wget https://raw.githubusercontent.com/mattencode/ubuntu-must-haves/main/ubuntu-must-haves.sh
-bash ubuntu-must-haves.sh
-```
+Run the script as your normal user, not with `sudo`. The script asks for your password when it needs it.
 
-**What it installs:**
-- **Google Chrome** - Web browser (optional - requires third-party repo)
-  - *Note:* Installing Chrome requires adding Google's repository via **extrepo**, Ubuntu's external repository management tool. Extrepo safely manages third-party software sources by handling GPG keys and repository configurations automatically. The script will prompt you before making any changes.
-- **LibreOffice** - Full office suite (Writer, Calc, Impress, etc.)
-- **Visual Studio Code** - Modern code editor (optional - installed via snap)
-- **VLC Media Player** - Versatile media player
-- **Remmina** - Remote desktop client (RDP, VNC, SSH)
-- **Spotify** - Music streaming client (optional - installed via snap)
+## What the generated script does
 
-**Optional prompts:**
-1. **Google Chrome** - Requires adding third-party repositories (extrepo)
-2. **Snap-based apps** (VS Code & Spotify) - Use 'classic' confinement which gives broader system access
+- Skips apps that are already installed. You can run the script again safely.
+- Installs prerequisites (`curl`, `gpg`, `snapd`, `flatpak`, ...) in one run, only when they are missing.
+- Adds all third-party sources first, then runs `apt-get update` one time and installs all APT and repository packages in **one** `apt-get install` run. If that run fails, it tries each app on its own, so one bad package does not stop the others.
+- Uses the vendor's official key and a deb822 `.sources` file for each third-party repository (the old one-line `.list` format is deprecated in APT 3).
+- Installs snaps and Flatpaks in batches.
+- Shows a summary of installed, skipped and failed apps.
 
-## Files in This Repository
+## Installation methods
 
-- **ubuntu-reference-guide.md** - Complete reference guide with all commands
-- **ubuntu-must-haves.sh** - Automated installer for must-have applications
-- **ubuntu-must-haves-TEST.sh** - Test/dry-run version to preview script behavior
+| Badge | Meaning |
+|-------|---------|
+| apt | Package from the Ubuntu archive |
+| snap | Snap Store package (Firefox and Thunderbird are snaps on Ubuntu; the apt packages only install the snap) |
+| flatpak | Flathub package |
+| repo | Vendor repository or vendor `.deb` (the page shows which) |
+
+Google Chrome and Zoom come from the vendor's `.deb`. The Chrome package adds Google's own source (`/etc/apt/sources.list.d/google-chrome.sources`), so Chrome updates with your normal system updates.
+
+## Files in this repository
+
+- **ubuntu-install-script-generator.html** - The script generator (the single source for all install commands)
+- **ubuntu-reference-guide.md** - Update alias, manual install commands and troubleshooting
 - **README.md** - This file
 
 ## Requirements
 
-- Ubuntu 22.04 LTS or newer
+- Ubuntu 22.04 LTS or newer (written for 24.04 and 26.04)
 - Internet connection
 - Sudo privileges
-
-## Installation Methods
-
-The script uses Snap for VS Code and Spotify for easier updates and sandboxing. If you prefer APT packages or want to skip snap entirely, you can decline when prompted. See the reference guide for alternative installation methods.
-
-### About Third-Party Repositories
-
-**Google Chrome** installation uses **extrepo** (External Repository Tool), which is Ubuntu's recommended way to manage third-party software sources. Extrepo:
-- Automatically handles GPG key imports for package verification
-- Creates properly configured repository files
-- Maintains security by ensuring packages are cryptographically signed
-- Is maintained by the Debian/Ubuntu community
-
-When you choose to install Chrome, the script will:
-1. Enable extrepo's non-free policy (required for proprietary software)
-2. Add Google's official Chrome repository
-3. Install Chrome from this verified source
-4. Clean up any duplicate repository files
-
-You'll be prompted before any of these changes are made.
 
 ## Contributing
 
