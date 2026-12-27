@@ -1689,6 +1689,31 @@ fi
 if sudo --version 2>/dev/null | head -n1 | grep -qi "sudo-rs"; then
     print_info "sudo-rs detected - environment is not preserved across sudo (not needed here)"
 fi
+
+# Clean up on exit: stop the sudo keep-alive and remove temporary files
+SUDO_KEEPALIVE_PID=""
+TMP_DIR=""
+cleanup() {
+    if [ -n "\$SUDO_KEEPALIVE_PID" ]; then
+        kill "\$SUDO_KEEPALIVE_PID" 2>/dev/null || true
+    fi
+    if [ -n "\$TMP_DIR" ]; then
+        rm -rf "\$TMP_DIR"
+    fi
+}
+trap cleanup EXIT
+
+# Ask for the password ONE time, then keep the sudo session alive until the script ends.
+# All system changes (apt, snap, flatpak) use sudo, so no other password prompt appears.
+if [ "\$DRY_RUN" = "false" ]; then
+    print_info "Administrator rights are needed. Enter your password (asked only once):"
+    if ! sudo -v; then
+        print_error "sudo authentication failed"
+        exit 1
+    fi
+    ( while kill -0 "\$\$" 2>/dev/null; do sudo -n -v 2>/dev/null || true; sleep 50; done ) &
+    SUDO_KEEPALIVE_PID=\$!
+fi
 `;
 
             if (needsTmpDir) {
@@ -1696,7 +1721,6 @@ fi
 # Temporary folder for downloaded vendor .deb files (readable by apt's '_apt' user)
 TMP_DIR=\$(mktemp -d)
 chmod 755 "\$TMP_DIR"
-trap 'rm -rf "\$TMP_DIR"' EXIT
 `;
             }
 
@@ -1799,8 +1823,10 @@ fi
 `;
             }
             if (flatpakApps.length > 0) {
-                script += `if ! command_exists flatpak; then
+                script += `flatpak_new=false
+if ! command_exists flatpak; then
     prereqs+=" flatpak"
+    flatpak_new=true
 fi
 `;
             }
@@ -2011,11 +2037,12 @@ fi`;
 # Flatpak Packages: ${flatpakApps.map(a => a.name).join(', ')}
 # ═══════════════════════════════════════════════════════════════════════
 
-# Flatpak is installed above when missing; add the Flathub remote
+# Flatpak is installed above when missing; add the Flathub remote.
+# 'sudo' installs system-wide without a separate polkit password window.
 if command_exists flatpak; then
-    run_cmd "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" || true
+    run_cmd "sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo" || true
 elif [ "\$DRY_RUN" = "true" ]; then
-    print_cmd "flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+    print_cmd "sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
 fi
 
 flatpaks_to_install=""
@@ -2034,11 +2061,11 @@ if [ -n "\$flatpaks_to_install" ]; then
     print_info "Installing Flatpak packages..."
     flatpak_install_ok=false
     if command_exists flatpak; then
-        if run_cmd "flatpak install -y flathub\$flatpaks_to_install"; then
+        if run_cmd "sudo flatpak install -y --noninteractive flathub\$flatpaks_to_install"; then
             flatpak_install_ok=true
         fi
     elif [ "\$DRY_RUN" = "true" ]; then
-        print_cmd "flatpak install -y flathub\$flatpaks_to_install"
+        print_cmd "sudo flatpak install -y --noninteractive flathub\$flatpaks_to_install"
         flatpak_install_ok=true
     fi
 
@@ -2104,6 +2131,13 @@ fi
             if (selectedApps.has('docker')) {
                 script += `
 echo -e "\${YELLOW}Note: Log out and back in for Docker group membership to take effect\${NC}"
+`;
+            }
+            if (flatpakApps.length > 0) {
+                script += `
+if [ "\$flatpak_new" = "true" ]; then
+    echo -e "\${YELLOW}Note: Flatpak was just installed. Log out and back in to see Flatpak apps in the app menu\${NC}"
+fi
 `;
             }
 

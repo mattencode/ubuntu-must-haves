@@ -14,7 +14,7 @@ cd ~/Downloads
 bash ubuntu-install.sh
 ```
 
-Run the script as your normal user, not with `sudo`. The script asks for your password when it needs it.
+Run the script as your normal user, not with `sudo`. The script asks for your password one time, at the start, and keeps the sudo session alive until it ends. Flatpak apps are installed system-wide with `sudo`, so no separate password window appears.
 
 ## What the generated script does
 
